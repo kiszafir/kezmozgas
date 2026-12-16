@@ -1,0 +1,42 @@
+{
+  "name": "hand-motion-input-analyzer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Research prototype that probabilistically estimates touch input (PIN / 3x3 pattern) from hand-motion keypoints, for authorized computer-vision / HCI research and testing.",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "test": "jest",
+    "typecheck": "tsc --noEmit",
+    "generate:sample": "node scripts/generate-sample-keypoints.mjs"
+  },
+  "dependencies": {
+    "expo": "~52.0.0",
+    "expo-clipboard": "~7.0.0",
+    "expo-document-picker": "~13.0.1",
+    "expo-status-bar": "~2.0.0",
+    "react": "18.3.1",
+    "react-native": "0.76.5",
+    "react-native-svg": "15.8.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.12",
+    "@types/node": "^20.11.0",
+    "@types/react": "~18.3.12",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.2",
+    "typescript": "~5.3.3"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": [
+      "**/__tests__/**/*.test.ts"
+    ],
+    "transform": {
+      "^.+\\.tsx?$": "ts-jest"
+    }
+  }
+}

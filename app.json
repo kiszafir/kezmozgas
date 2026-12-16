@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Hand Motion Input Analyzer",
+    "slug": "hand-motion-input-analyzer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#010409"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.research.handmotioninputanalyzer"
+    },
+    "android": {
+      "package": "com.research.handmotioninputanalyzer"
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
