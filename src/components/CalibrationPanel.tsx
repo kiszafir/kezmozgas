@@ -32,11 +32,11 @@ function Stepper({
       <Text style={styles.stepperLabel}>{label}</Text>
       <View style={styles.stepperControls}>
         <Pressable style={styles.stepBtn} onPress={onDec}>
-          <Text style={styles.stepBtnText}>â’</Text>
+          <Text style={styles.stepBtnText}>−</Text>
         </Pressable>
         <Text style={styles.stepperValue}>{display}</Text>
         <Pressable style={styles.stepBtn} onPress={onInc}>
-          <Text style={styles.stepBtnText}>ďĽ‹</Text>
+          <Text style={styles.stepBtnText}>＋</Text>
         </Pressable>
       </View>
     </View>
@@ -87,7 +87,7 @@ export function CalibrationPanel({
 
       <Stepper
         label="Tilt angle"
-        display={`${config.tiltAngleDeg}Â°`}
+        display={`${config.tiltAngleDeg}°`}
         onDec={() => set({ tiltAngleDeg: clamp(config.tiltAngleDeg - 5, -45, 45) })}
         onInc={() => set({ tiltAngleDeg: clamp(config.tiltAngleDeg + 5, -45, 45) })}
       />
@@ -170,4 +170,3 @@ const styles = StyleSheet.create({
   stepBtnText: { color: '#f0f6fc', fontSize: 16, fontWeight: '700' },
   stepperValue: { color: '#f0f6fc', fontSize: 13, minWidth: 48, textAlign: 'center' },
 });
-

@@ -18,7 +18,11 @@
       "package": "com.research.handmotioninputanalyzer"
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "output": "single"
+    },
+    "experiments": {
+      "baseUrl": "/kezmozgas"
     }
   }
 }
