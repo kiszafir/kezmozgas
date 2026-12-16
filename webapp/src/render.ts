@@ -4,7 +4,7 @@
  */
 
 import { AnalysisReport } from '../../src/types/analysis';
-import { DetectedGesture, modeLabel } from './autodetect';
+import { modeLabel } from './autodetect';
 import {
   NUMERIC_LAYOUT,
   getNumericKeyCenter,
@@ -18,10 +18,17 @@ interface Cand {
   p: number;
 }
 
+export interface ResultInfo {
+  /** Hungarian label of the finger used most (e.g. "mutató"). */
+  dominantFinger: string;
+  /** Whether a phone was detected in enough frames. */
+  phoneDetected: boolean;
+}
+
 export function renderResults(
   container: HTMLElement,
   report: AnalysisReport,
-  _g: DetectedGesture
+  info: ResultInfo
 ): void {
   const isPattern = report.mode === 'PATTERN_3X3';
   const cands: Cand[] = isPattern
@@ -54,6 +61,7 @@ export function renderResults(
         <span class="type">${modeLabel(report.mode)}</span>
         <span class="meta">${report.touches.length} érintés · ${(report.durationMs / 1000).toFixed(1)} mp</span>
       </div>
+      <div class="meta2">Aktív ujj: ${info.dominantFinger} · Telefon: ${info.phoneDetected ? 'észlelve' : 'nem észlelve'}</div>
       ${guessHtml}
     </div>
     <div class="card"><div class="drawWrap">${svg}</div></div>

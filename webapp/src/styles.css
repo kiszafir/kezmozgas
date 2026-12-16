@@ -119,6 +119,7 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
   color: var(--accent2);
 }
 .detected .meta { color: var(--muted); font-size: 12.5px; }
+.meta2 { color: var(--muted); font-size: 12px; margin-top: 4px; }
 
 .guess {
   font-size: 30px;

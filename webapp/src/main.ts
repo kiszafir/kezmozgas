@@ -1,15 +1,30 @@
 /**
- * App entry: open the camera, record a short clip while tracking the hand with
- * MediaPipe, then auto-detect PIN(4/6)/pattern and show the best guesses + a drawing.
+ * App entry: open the camera, track the hand (MediaPipe Hand Landmarker) and
+ * locate the phone (Object Detector), then auto-detect PIN(4/6)/pattern and
+ * show the best guesses + a drawing.
  */
 
 import './styles.css';
-import { getLandmarker, detect } from './tracker';
+import {
+  getHandLandmarker,
+  getObjectDetector,
+  detectHands,
+  detectPhone,
+} from './tracker';
+import {
+  framesToSamples,
+  pickActiveFinger,
+  dominantFinger,
+  fingerLabel,
+  type RawFrame,
+  type PhoneBox,
+  type Landmark,
+} from './frames';
 import { detectGesture } from './autodetect';
-import { renderResults } from './render';
+import { renderResults, type ResultInfo } from './render';
 import { analyze } from '../../src/pipeline/analyzerEngine';
-import { mediaPipeFramesToSamples, type MediaPipeFrame } from '../../src/adapters/handTrackerAdapter';
 import { HandFrameSample, InputMode, ViewpointConfig } from '../../src/types/analysis';
+import type { HandLandmarker, ObjectDetector } from '@mediapipe/tasks-vision';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -30,10 +45,14 @@ const CONFIG: ViewpointConfig = {
 };
 
 let recording = false;
-let frames: MediaPipeFrame[] = [];
+let frames: RawFrame[] = [];
 let startTs = 0;
+let frameNo = 0;
 let rafId = 0;
 let stream: MediaStream | null = null;
+let handLM: HandLandmarker | null = null;
+let objDet: ObjectDetector | null = null;
+let lastPhone: PhoneBox | null = null;
 
 function setStatus(msg: string, isError = false): void {
   statusEl.textContent = msg;
@@ -41,15 +60,14 @@ function setStatus(msg: string, isError = false): void {
 }
 
 async function openCamera(): Promise<void> {
-  const tryGet = (c: MediaStreamConstraints): Promise<MediaStream> =>
-    navigator.mediaDevices.getUserMedia(c);
+  const get = (c: MediaStreamConstraints) => navigator.mediaDevices.getUserMedia(c);
   try {
-    stream = await tryGet({
+    stream = await get({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
       audio: false,
     });
   } catch {
-    stream = await tryGet({ video: true, audio: false });
+    stream = await get({ video: true, audio: false });
   }
   video.srcObject = stream;
   await video.play();
@@ -57,60 +75,88 @@ async function openCamera(): Promise<void> {
 }
 
 function stopCamera(): void {
-  if (stream) {
-    stream.getTracks().forEach((t) => t.stop());
-    stream = null;
-  }
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
 }
 
-function drawOverlay(landmarks: Array<{ x: number; y: number }>): void {
+/** Choose the hand whose fingertips are closest to the screen (most forward). */
+function pickHand(hands: Landmark[][]): Landmark[] | null {
+  let best: Landmark[] | null = null;
+  let bestZ = -Infinity;
+  for (const h of hands) {
+    if (!h || h.length < 21) continue;
+    const z = Math.max(...h.map((l) => 0.5 - l.z * 2));
+    if (z > bestZ) {
+      bestZ = z;
+      best = h;
+    }
+  }
+  return best;
+}
+
+function drawOverlay(hand: Landmark[] | null, phone: PhoneBox | null): void {
   if (!ctx) return;
-  if (overlay.width !== video.videoWidth || overlay.height !== video.videoHeight) {
-    overlay.width = video.videoWidth || 640;
-    overlay.height = video.videoHeight || 480;
+  const W = (overlay.width = video.videoWidth || 640);
+  const H = (overlay.height = video.videoHeight || 480);
+  ctx.clearRect(0, 0, W, H);
+
+  if (phone) {
+    ctx.strokeStyle = '#2bd4a0';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(phone.x * W, phone.y * H, phone.w * W, phone.h * H);
   }
-  ctx.clearRect(0, 0, overlay.width, overlay.height);
-  ctx.fillStyle = '#3f9bff';
-  for (const l of landmarks) {
+  if (hand) {
+    ctx.fillStyle = '#3f9bff';
+    for (const l of hand) {
+      ctx.beginPath();
+      ctx.arc(l.x * W, l.y * H, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const active = pickActiveFinger(hand);
+    const tipIdx = { thumb: 4, index: 8, middle: 12, ring: 16, pinky: 20 }[active];
+    const tip = hand[tipIdx];
+    ctx.fillStyle = '#ffd04b';
     ctx.beginPath();
-    ctx.arc(l.x * overlay.width, l.y * overlay.height, 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const tip = landmarks[8];
-  if (tip) {
-    ctx.fillStyle = '#2bd4a0';
-    ctx.beginPath();
-    ctx.arc(tip.x * overlay.width, tip.y * overlay.height, 7, 0, Math.PI * 2);
+    ctx.arc(tip.x * W, tip.y * H, 8, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
 function loop(): void {
-  if (!recording) return;
+  if (!recording || !handLM) return;
   const now = performance.now();
   if (video.readyState >= 2) {
-    getLandmarker().then((lm) => {
-      if (!recording) return;
-      const res = detect(lm, video, now);
-      const hand = res.landmarks && res.landmarks[0];
-      if (hand && hand.length >= 21) {
-        frames.push({
-          timestampMs: now - startTs,
-          landmarks: hand.map((l) => ({
-            x: l.x,
-            y: l.y,
-            z: l.z,
-            visibility: (l as { visibility?: number }).visibility,
-          })),
-        });
-        drawOverlay(hand);
+    const hres = detectHands(handLM, video, now);
+    const hand = pickHand(hres.landmarks ?? []);
+
+    // Run the (heavier) object detector every few frames; the phone is static.
+    if (objDet && frameNo % 5 === 0) {
+      try {
+        lastPhone = detectPhone(objDet, video, now) ?? lastPhone;
+      } catch {
+        /* ignore a transient object-detector frame error */
       }
-    });
+    }
+
+    if (hand) {
+      frames.push({
+        timestampMs: now - startTs,
+        landmarks: hand.map((l) => ({
+          x: l.x,
+          y: l.y,
+          z: l.z,
+          visibility: (l as { visibility?: number }).visibility,
+        })),
+        phone: lastPhone,
+      });
+    }
+    drawOverlay(hand, lastPhone);
   }
+  frameNo++;
   rafId = requestAnimationFrame(loop);
 }
 
-function evaluate(samples: HandFrameSample[]): void {
+function evaluate(samples: HandFrameSample[], info: ResultInfo): void {
   const g = detectGesture(samples);
   const hasCands = (r: ReturnType<typeof analyze>): boolean =>
     r.mode === 'PATTERN_3X3' ? r.patternCandidates.length > 0 : r.sequenceCandidates.length > 0;
@@ -127,31 +173,30 @@ function evaluate(samples: HandFrameSample[]): void {
       }
     }
   }
-  renderResults(results, report, g);
+  renderResults(results, report, info);
 }
 
 async function startRecording(): Promise<void> {
   recBtn.disabled = true;
   results.hidden = true;
-  setStatus('Modell és kamera betöltése…');
+  setStatus('Modellek és kamera betöltése…');
   try {
-    await getLandmarker();
+    [handLM, objDet] = await Promise.all([getHandLandmarker(), getObjectDetector()]);
     await openCamera();
-  } catch (err) {
-    setStatus(
-      'Nem sikerült megnyitni a kamerát. Engedélyezd a kamera-hozzáférést, és próbáld újra.',
-      true
-    );
+  } catch {
+    setStatus('Nem sikerült megnyitni a kamerát. Engedélyezd a kamerát, és próbáld újra.', true);
     recBtn.disabled = false;
     return;
   }
   frames = [];
+  lastPhone = null;
+  frameNo = 0;
   startTs = performance.now();
   recording = true;
   recBtn.disabled = false;
   recBtn.textContent = '■ Leállítás és kiértékelés';
   recBtn.classList.add('recording');
-  setStatus('Felvétel… „gépeld be" a PIN-t vagy mintát az ujjaddal a kamera előtt.');
+  setStatus('Felvétel… „gépeld be" a PIN-t vagy mintát az ujjaddal a telefon fölött.');
   rafId = requestAnimationFrame(loop);
 }
 
@@ -169,8 +214,11 @@ function stopRecording(): void {
   }
   setStatus('Kiértékelés…');
   try {
-    const samples = mediaPipeFramesToSamples(frames);
-    evaluate(samples);
+    const { samples, activeCounts, phoneRatio } = framesToSamples(frames);
+    evaluate(samples, {
+      dominantFinger: fingerLabel(dominantFinger(activeCounts)),
+      phoneDetected: phoneRatio >= 0.3,
+    });
     setStatus(`Kész — ${frames.length} képkocka feldolgozva.`);
   } catch (err) {
     setStatus('Hiba a kiértékelés közben: ' + (err instanceof Error ? err.message : String(err)), true);
@@ -182,13 +230,13 @@ recBtn.addEventListener('click', () => {
   else void startRecording();
 });
 
-// Dev-only self-test (stripped from the production build): window.__demo('case1-pin4')
+// Dev-only self-test (stripped from production): window.__demo('case1-pin4')
 if (import.meta.env.DEV) {
   (window as unknown as { __demo: (id?: string) => Promise<void> }).__demo = async (
     id = 'case1-pin4'
   ) => {
     const { getSyntheticCase } = await import('../../src/simulation/syntheticCases');
     const c = getSyntheticCase(id);
-    if (c) evaluate(c.samples);
+    if (c) evaluate(c.samples, { dominantFinger: 'mutató', phoneDetected: false });
   };
 }
