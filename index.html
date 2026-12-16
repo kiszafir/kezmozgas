@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="hu">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f14" />
+    <title>Kézmozgás-elemző</title>
+    <script type="module" crossorigin src="/kezmozgas/assets/index-C2GdbNAZ.js"></script>
+    <link rel="stylesheet" crossorigin href="/kezmozgas/assets/index-BWYcwWkQ.css">
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <h1>Kézmozgás-elemző</h1>
+        <p class="sub">
+          Vedd videóra a kezed, ahogy egy PIN-kódot vagy mintát „begépelsz" a levegőben
+          a telefon fölött. A program megpróbálja felismerni a típust és megtippelni a kódot.
+        </p>
+      </header>
+
+      <div class="videoWrap">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div id="hint" class="hint">A kamera képe itt jelenik meg</div>
+      </div>
+
+      <div class="controls">
+        <button id="recBtn" class="primary">● Videózás indítása</button>
+      </div>
+
+      <p id="status" class="status" role="status"></p>
+
+      <section id="results" class="results" hidden></section>
+
+      <footer>
+        <p>
+          Kutatási / oktatási demó. A becslés közelítő és gyakran téved – valós
+          hitelesítő adatok megszerzésére nem alkalmas.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
