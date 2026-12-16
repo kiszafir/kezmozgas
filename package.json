@@ -11,10 +11,13 @@
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "generate:sample": "node scripts/generate-sample-keypoints.mjs"
+    "generate:sample": "node scripts/generate-sample-keypoints.mjs",
+    "web:dev": "node scripts/copy-wasm.mjs && vite --config webapp/vite.config.ts",
+    "web:build": "node scripts/copy-wasm.mjs && vite build --config webapp/vite.config.ts"
   },
   "dependencies": {
     "@expo/metro-runtime": "~4.0.1",
+    "@mediapipe/tasks-vision": "^1.4.0",
     "expo": "~52.0.0",
     "expo-clipboard": "~7.0.0",
     "expo-document-picker": "~13.0.1",
@@ -31,7 +34,8 @@
     "@types/react": "~18.3.12",
     "jest": "^29.7.0",
     "ts-jest": "^29.1.2",
-    "typescript": "~5.3.3"
+    "typescript": "~5.3.3",
+    "vite": "^5.4.21"
   },
   "jest": {
     "testEnvironment": "node",

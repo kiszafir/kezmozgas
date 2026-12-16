@@ -1,11 +1,14 @@
 # Dependencies
 node_modules/
 
-# Expo
+# Expo / web build
 .expo/
 dist/
 web-build/
 *.orig.*
+
+# Generated at build time (copied from node_modules)
+webapp/public/mediapipe/
 
 # Native
 ios/
